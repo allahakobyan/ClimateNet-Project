@@ -1,14 +1,9 @@
 #include "includes.h"
 #include "measure.h"
+#include "config.h"
 
 #define SERIAL_BAUD 115200
 
-// ---- EDIT THESE ----
-const char* WIFI_SSID  = "YOUR_WIFI_NAME";
-const char* WIFI_PASS  = "YOUR_WIFI_PASSWORD";
-const char* SERVER_URL = "http://YOUR_SERVER/api/data";   // where the JSON is sent
-const char* DEVICE     = "device5";                       // our device is number 5
-#define SLEEP_MINUTES 5                                   // deep sleep between measurements
 
 RTC_DS3231 rtc;
 
@@ -47,11 +42,11 @@ void sendData() {
 }
 
 void setup() {
-  // put your setup code here, to run once:
+  
   Serial.begin(115200);
 
-  while(!Serial) {} // Wait
-  Wire.begin(32, 33); // our board: SDA = GPIO32, SCL = GPIO33
+  while(!Serial) {} 
+  Wire.begin(21, 22);
 
   // clock: if it lost power, set it to the time this sketch was compiled
   rtc.begin();

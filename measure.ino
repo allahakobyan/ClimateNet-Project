@@ -1,15 +1,13 @@
 #include "includes.h"
 #include "measure.h"
+#include "config.h"
 
-// macro definitions
-// make sure that we use the proper definition of NO_ERROR
 #ifdef NO_ERROR
 #undef NO_ERROR
 #endif
 #define NO_ERROR 0
 
-BME280I2C bme;    // Default : forced mode, standby time = 1000 ms
-                  // Oversampling = pressure x1, temperature x1, humidity x1, filter off,
+BME280I2C bme;  
 
 SensirionI2cSps30 sps30;
 Adafruit_LTR390 ltr = Adafruit_LTR390();
@@ -18,7 +16,6 @@ SCD41 scd41;
 static char sps_errorMessage[64];
 static int16_t sps_error;
 
-// NEW: the results are global now, so the main file can send them
 float temp = NAN, hum = NAN, pres = NAN;
 float lux = NAN, uvi = NAN, co2 = NAN;
 float pm1 = NAN, pm25 = NAN, pm10 = NAN;
@@ -46,8 +43,7 @@ void setup_measurement() {
   sps30.stopMeasurement();
   sps30.startMeasurement(SPS30_OUTPUT_FORMAT_OUTPUT_FORMAT_UINT16);
 
-  // NEW: SCD41 in single-shot mode (one reading, then it can sleep)
-  scd41.init(-1, -1);                        // uses Wire, already started
+  scd41.init(-1, -1);                       
   scd41.start(SCD41_MODE_SINGLE_SHOT);
 }
 
@@ -90,7 +86,7 @@ void setup_ltr390() {
   ltr.configInterrupt(true, LTR390_MODE_UVS);
 }
 
-// gain as a plain number
+
 static float ltrGainValue() {
   switch (ltr.getGain()) {
     case LTR390_GAIN_1:  return 1.0f;
@@ -101,7 +97,6 @@ static float ltrGainValue() {
   }
 }
 
-// integration time in units of 100 ms
 static float ltrIntTimeValue() {
   switch (ltr.getResolution()) {
     case LTR390_RESOLUTION_20BIT: return 4.0f;
@@ -113,7 +108,7 @@ static float ltrIntTimeValue() {
   }
 }
 
-// Wait for the LTR390 to finish a conversion. Returns false on timeout.
+
 static bool waitForLtr(uint32_t timeoutMs = 500) {
   uint32_t start = millis();
   while (!ltr.newDataAvailable()) {
@@ -127,7 +122,7 @@ void measure() {
   uint32_t uvRaw = 0;
 
   BME280::TempUnit tempUnit(BME280::TempUnit_Celsius);
-  BME280::PresUnit presUnit(BME280::PresUnit_hPa);   // CHANGED: hPa (Pa gave 89763, the server expects 897)
+  BME280::PresUnit presUnit(BME280::PresUnit_hPa);
 
   // NEW: start the CO2 reading now, it needs ~5 s
   scd41.triggerSample();
@@ -138,7 +133,7 @@ void measure() {
   // --- Ambient light (lux) ---
   ltr.setMode(LTR390_MODE_ALS);
   waitForLtr();
-  ltr.readALS();                 // throw away the first reading after a mode switch
+  ltr.readALS();                
 // ALS
 if (waitForLtr()) {
   uint32_t alsRaw = ltr.readALS();
