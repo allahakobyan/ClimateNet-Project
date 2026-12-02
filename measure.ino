@@ -9,13 +9,19 @@
 #define NO_ERROR 0
 
 BME280I2C bme;    // Default : forced mode, standby time = 1000 ms
-                  // Oversampling = pressure ×1, temperature ×1, humidity ×1, filter off,
+                  // Oversampling = pressure x1, temperature x1, humidity x1, filter off,
 
 SensirionI2cSps30 sps30;
 Adafruit_LTR390 ltr = Adafruit_LTR390();
+SCD41 scd41;
 
 static char sps_errorMessage[64];
 static int16_t sps_error;
+
+// NEW: the results are global now, so the main file can send them
+float temp = NAN, hum = NAN, pres = NAN;
+float lux = NAN, uvi = NAN, co2 = NAN;
+float pm1 = NAN, pm25 = NAN, pm10 = NAN;
 
 void setup_measurement() {
   while(!bme.begin()) {
@@ -36,10 +42,13 @@ void setup_measurement() {
 
   setup_ltr390();
 
-
   sps30.begin(Wire, SPS30_I2C_ADDR_69);
   sps30.stopMeasurement();
   sps30.startMeasurement(SPS30_OUTPUT_FORMAT_OUTPUT_FORMAT_UINT16);
+
+  // NEW: SCD41 in single-shot mode (one reading, then it can sleep)
+  scd41.init(-1, -1);                        // uses Wire, already started
+  scd41.start(SCD41_MODE_SINGLE_SHOT);
 }
 
 void setup_ltr390() {
@@ -115,12 +124,13 @@ static bool waitForLtr(uint32_t timeoutMs = 500) {
 }
 
 void measure() {
-  float temp(NAN), hum(NAN), pres(NAN);
-  float lux(NAN), uvi(NAN);
   uint32_t uvRaw = 0;
 
   BME280::TempUnit tempUnit(BME280::TempUnit_Celsius);
-  BME280::PresUnit presUnit(BME280::PresUnit_Pa);
+  BME280::PresUnit presUnit(BME280::PresUnit_hPa);   // CHANGED: hPa (Pa gave 89763, the server expects 897)
+
+  // NEW: start the CO2 reading now, it needs ~5 s
+  scd41.triggerSample();
 
   // Pressure, temperature, humidity (BME)
   bme.read(pres, temp, hum, tempUnit, presUnit);
@@ -146,6 +156,11 @@ if (waitForLtr()) {
   uvi = uvRaw / ((ltrGainValue() / 18.0f) * (ltrIntTimeValue() / 4.0f) * 2300.0f);
 }
 
+  // NEW: CO2, wait until the sample is ready (max 8 s)
+  uint32_t t0 = millis();
+  while (!scd41.hasSample() && millis() - t0 < 8000) delay(100);
+  if (scd41.getSample() == SCD41_SUCCESS) co2 = scd41.co2();
+  scd41.shutdown();
 
   // particulate matter
   uint16_t dataReadyFlag = 0;
@@ -153,7 +168,7 @@ if (waitForLtr()) {
   uint16_t mc2p5 = 0;
   uint16_t mc10p0 = 0;
   uint16_t _ = 0; // throwaway
-  delay(1000);
+  delay(15000);                  // CHANGED: after a fresh start the SPS30 fan needs ~20 s in total (was 1000)
   sps_error = sps30.readDataReadyFlag(dataReadyFlag);
   if (sps_error != NO_ERROR) {
       Serial.print("Failed to read values from SPS30! Error trying to execute readDataReadyFlag(): ");
@@ -173,6 +188,7 @@ if (waitForLtr()) {
       Serial.println(sps_errorMessage);
       return;
   }
+  pm1 = mc1p0; pm25 = mc2p5; pm10 = mc10p0;   // NEW: keep them for the main file
 
   Serial.print("Temp: ");
   Serial.print(temp);
@@ -182,7 +198,7 @@ if (waitForLtr()) {
   Serial.print("% RH");
   Serial.print("\t\tPressure: ");
   Serial.print(pres);
-  Serial.print("Pa");
+  Serial.print("hPa");
   Serial.print("\t\tLux: ");
   Serial.print(lux);
   Serial.print("\t\tUV raw: ");
@@ -190,7 +206,9 @@ if (waitForLtr()) {
   Serial.print("\t\tUVI: ");
   Serial.println(uvi);
 
-  Serial.print("PM1.0: ");
+  Serial.print("CO2: ");
+  Serial.print(co2);
+  Serial.print("\t\tPM1.0: ");
   Serial.print(mc1p0);
   Serial.print("\t\tPM2.5: ");
   Serial.print(mc2p5);

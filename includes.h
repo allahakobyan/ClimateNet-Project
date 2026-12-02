@@ -7,3 +7,5 @@
 #include <RTClib.h>
 
 #include <Wire.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
