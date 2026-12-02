@@ -3,7 +3,7 @@
 
 #define SERIAL_BAUD 115200
 
-void setup() {
+void asdasdassetup() {
   // put your setup code here, to run once:
   Serial.begin(115200);
 
@@ -13,7 +13,7 @@ void setup() {
   setup_measurement();
 }
 
-void loop() {
+void asdasdasdasloop() {
   // put your main code here, to run repeatedly:
   measure();
   delay(5000);

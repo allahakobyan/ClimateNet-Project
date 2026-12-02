@@ -1,21 +1,24 @@
 #include "includes.h"
 #include "measure.h"
+#include "config.h"
 
-// macro definitions
-// make sure that we use the proper definition of NO_ERROR
 #ifdef NO_ERROR
 #undef NO_ERROR
 #endif
 #define NO_ERROR 0
 
-BME280I2C bme;    // Default : forced mode, standby time = 1000 ms
-                  // Oversampling = pressure ×1, temperature ×1, humidity ×1, filter off,
+BME280I2C bme;  
 
 SensirionI2cSps30 sps30;
 Adafruit_LTR390 ltr = Adafruit_LTR390();
+SCD41 scd41;
 
 static char sps_errorMessage[64];
 static int16_t sps_error;
+
+float temp = NAN, hum = NAN, pres = NAN;
+float lux = NAN, uvi = NAN, co2 = NAN;
+float pm1 = NAN, pm25 = NAN, pm10 = NAN;
 
 void setup_measurement() {
   while(!bme.begin()) {
@@ -36,10 +39,12 @@ void setup_measurement() {
 
   setup_ltr390();
 
-
   sps30.begin(Wire, SPS30_I2C_ADDR_69);
   sps30.stopMeasurement();
   sps30.startMeasurement(SPS30_OUTPUT_FORMAT_OUTPUT_FORMAT_UINT16);
+
+  scd41.init(-1, -1);                       
+  scd41.start(SCD41_MODE_SINGLE_SHOT);
 }
 
 void setup_ltr390() {
@@ -81,7 +86,7 @@ void setup_ltr390() {
   ltr.configInterrupt(true, LTR390_MODE_UVS);
 }
 
-// gain as a plain number
+
 static float ltrGainValue() {
   switch (ltr.getGain()) {
     case LTR390_GAIN_1:  return 1.0f;
@@ -92,7 +97,6 @@ static float ltrGainValue() {
   }
 }
 
-// integration time in units of 100 ms
 static float ltrIntTimeValue() {
   switch (ltr.getResolution()) {
     case LTR390_RESOLUTION_20BIT: return 4.0f;
@@ -104,7 +108,7 @@ static float ltrIntTimeValue() {
   }
 }
 
-// Wait for the LTR390 to finish a conversion. Returns false on timeout.
+
 static bool waitForLtr(uint32_t timeoutMs = 500) {
   uint32_t start = millis();
   while (!ltr.newDataAvailable()) {
@@ -114,52 +118,71 @@ static bool waitForLtr(uint32_t timeoutMs = 500) {
   return true;
 }
 
-void measure() {
-  float temp(NAN), hum(NAN), pres(NAN);
-  float lux(NAN), uvi(NAN);
-  uint32_t uvRaw = 0;
 
+static uint32_t uvRaw = 0;     // kept so print_readings() can show it
+
+// Pressure, temperature, humidity (BME)
+void measure_bme() {
   BME280::TempUnit tempUnit(BME280::TempUnit_Celsius);
-  BME280::PresUnit presUnit(BME280::PresUnit_Pa);
-
-  // Pressure, temperature, humidity (BME)
+  BME280::PresUnit presUnit(BME280::PresUnit_hPa);
   bme.read(pres, temp, hum, tempUnit, presUnit);
+}
 
+// Ambient light (lux) and UV index (LTR390)
+void measure_light() {
   // --- Ambient light (lux) ---
   ltr.setMode(LTR390_MODE_ALS);
   waitForLtr();
-  ltr.readALS();                 // throw away the first reading after a mode switch
-// ALS
-if (waitForLtr()) {
-  uint32_t alsRaw = ltr.readALS();
-  lux = 0.6f * alsRaw / (ltrGainValue() * ltrIntTimeValue());
-}
+  ltr.readALS();
+  if (waitForLtr()) {
+    uint32_t alsRaw = ltr.readALS();
+    lux = 0.6f * alsRaw / (ltrGainValue() * ltrIntTimeValue());
+  }
 
   // --- UV ---
   ltr.setMode(LTR390_MODE_UVS);
   waitForLtr();
   ltr.readUVS();                 // discard stale reading
-
-// UV
-if (waitForLtr()) {
-  uvRaw = ltr.readUVS();
-  uvi = uvRaw / ((ltrGainValue() / 18.0f) * (ltrIntTimeValue() / 4.0f) * 2300.0f);
+  if (waitForLtr()) {
+    uvRaw = ltr.readUVS();
+    uvi = uvRaw / ((ltrGainValue() / 18.0f) * (ltrIntTimeValue() / 4.0f) * 2300.0f);
+  }
 }
 
+// CO2 (SCD41, single shot): the sample takes ~5 s, so trigger it first,
+// do other measurements while it runs, then collect it with measure_co2_finish().
+void measure_co2_start() {
+  scd41.triggerSample();
+}
 
-  // particulate matter
+void measure_co2_finish() {
+  uint32_t t0 = millis();
+  while (!scd41.hasSample() && millis() - t0 < 8000) delay(100);   // max 8 s
+  if (scd41.getSample() == SCD41_SUCCESS) co2 = scd41.co2();
+}
+
+void measure_co2_shutdown() {
+  scd41.shutdown();
+}
+
+// After a fresh start the SPS30 fan needs ~20 s in total
+void wait_for_sps() {
+  delay(15000);
+}
+
+// Particulate matter (SPS30). Returns false if the sensor could not be read.
+bool measure_pm() {
   uint16_t dataReadyFlag = 0;
   uint16_t mc1p0 = 0;
   uint16_t mc2p5 = 0;
   uint16_t mc10p0 = 0;
   uint16_t _ = 0; // throwaway
-  delay(1000);
   sps_error = sps30.readDataReadyFlag(dataReadyFlag);
   if (sps_error != NO_ERROR) {
       Serial.print("Failed to read values from SPS30! Error trying to execute readDataReadyFlag(): ");
       errorToString(sps_error, sps_errorMessage, sizeof sps_errorMessage);
       Serial.println(sps_errorMessage);
-      return;
+      return false;
   }
   Serial.print("sps30 dataReadyFlag: ");
   Serial.print(dataReadyFlag);
@@ -171,18 +194,22 @@ if (waitForLtr()) {
       Serial.print("Failed to read values from SPS30! Error trying to execute readMeasurementValuesUint16(): ");
       errorToString(sps_error, sps_errorMessage, sizeof sps_errorMessage);
       Serial.println(sps_errorMessage);
-      return;
+      return false;
   }
+  pm1 = mc1p0; pm25 = mc2p5; pm10 = mc10p0;   // keep them for the main file
+  return true;
+}
 
+void print_readings() {
   Serial.print("Temp: ");
   Serial.print(temp);
-  Serial.print("°"+ String(tempUnit == BME280::TempUnit_Celsius ? 'C' :'F'));
+  Serial.print("°C");
   Serial.print("\t\tHumidity: ");
   Serial.print(hum);
   Serial.print("% RH");
   Serial.print("\t\tPressure: ");
   Serial.print(pres);
-  Serial.print("Pa");
+  Serial.print("hPa");
   Serial.print("\t\tLux: ");
   Serial.print(lux);
   Serial.print("\t\tUV raw: ");
@@ -190,10 +217,24 @@ if (waitForLtr()) {
   Serial.print("\t\tUVI: ");
   Serial.println(uvi);
 
-  Serial.print("PM1.0: ");
-  Serial.print(mc1p0);
+  Serial.print("CO2: ");
+  Serial.print(co2);
+  Serial.print("\t\tPM1.0: ");
+  Serial.print(pm1);
   Serial.print("\t\tPM2.5: ");
-  Serial.print(mc2p5);
+  Serial.print(pm25);
   Serial.print("\t\tPM10.0: ");
-  Serial.println(mc10p0);
+  Serial.println(pm10);
+}
+
+// One single measurement of every value.
+void measure() {
+  measure_co2_start();           // CO2 needs ~5 s, so start it first
+  measure_bme();
+  measure_light();
+  measure_co2_finish();
+  measure_co2_shutdown();
+  wait_for_sps();
+  if (!measure_pm()) return;
+  print_readings();
 }

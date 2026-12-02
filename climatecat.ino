@@ -1,13 +1,13 @@
 #include <Wire.h>
 #include <RTClib.h>
 
-void setup() {
+void asdfadsfsetup() {
   // put your setup code here, to run once:
   Serial.begin(115200);
   Wire.begin(); // default pins for SDA and SCL
 }
 
-void loop() {
+void asdfadsfdsloop() {
   // put your main code here, to run repeatedly:
   Serial.println("Scanning...");
   int found = 0;
