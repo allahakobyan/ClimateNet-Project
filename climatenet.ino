@@ -44,17 +44,28 @@ void sendData() {
 void setup() {
   
   Serial.begin(115200);
+  Serial.println("ClimateNet starting up...");
 
   while(!Serial) {} 
   Wire.begin(21, 22);
 
-  // clock: if it lost power, set it to the time this sketch was compiled
+  // set up clock
   rtc.begin();
+  // if it lost power, set it to the time this sketch was compiled
   if (rtc.lostPower()) rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+  // update esp32 rtc
+  rtc.disable32K();
+  rtc.writeSqwPinMode(DS3231_OFF);
+  rtc.disableAlarm(2);
+  rtc.clearAlarm(1);
+
+  Serial.print("Measurement started on ");
+  Serial.println(rtc.now().timestamp(DateTime::TIMESTAMP_FULL));
 
   WiFi.begin(WIFI_SSID, WIFI_PASS);      // connects while the sensors warm up
 
   setup_measurement();
+  Serial.println("Sensors set up, starting measurement.");
   timed_measure();
 
   // wait for Wi-Fi (max 15 s), send, then sleep
@@ -66,7 +77,18 @@ void setup() {
   // DEEP SLEEP: the ESP32 turns almost everything off and starts again from setup()
   Serial.println("Going to sleep...");
   Serial.flush();
-  esp_sleep_enable_timer_wakeup(SLEEP_MINUTES * 60ULL * 1000000ULL);
+
+  // set an alarm to wake the ESP32 up
+  rtc.clearAlarm(1);
+  rtc.setAlarm1(rtc.now() + TimeSpan(0, 0, SLEEP_MINUTES, 0), DS3231_A1_Date);
+
+  // set pullup
+  rtc_gpio_pullup_en(GPIO_NUM_25);
+  // tell the ESP32 to wake up on pin 25
+  esp_sleep_enable_ext0_wakeup(GPIO_NUM_25, 0);
+  // add a backup timer using the internal clock
+  esp_sleep_enable_timer_wakeup((SLEEP_MINUTES + 1) * 60ULL * 1000000ULL);
+  // go to sleep
   esp_deep_sleep_start();
 }
 
