@@ -170,6 +170,11 @@ void wait_for_sps() {
   delay(15000);
 }
 
+// Stop the SPS30 fan/laser so it doesn't run during deep sleep
+void measure_pm_shutdown() {
+  sps30.stopMeasurement();
+}
+
 // Particulate matter (SPS30). Returns false if the sensor could not be read.
 bool measure_pm() {
   uint16_t dataReadyFlag = 0;

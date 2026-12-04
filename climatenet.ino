@@ -67,6 +67,7 @@ void setup() {
   setup_measurement();
   Serial.println("Sensors set up, starting measurement.");
   timed_measure();
+  measure_pm_shutdown();                 // stop the SPS30 fan/laser before sleeping
 
   // wait for Wi-Fi (max 15 s), send, then sleep
   uint32_t t0 = millis();
