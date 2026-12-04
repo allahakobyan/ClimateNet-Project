@@ -38,6 +38,7 @@ void sendData() {
   int code = http.POST(json);
   Serial.print("Server answered: ");
   Serial.println(code);
+  if (code < 0) Serial.println(http.errorToString(code));   // e.g. connection / TLS problems
   http.end();
 }
 
@@ -46,14 +47,13 @@ void setup() {
   Serial.begin(115200);
   Serial.println("ClimateNet starting up...");
 
-  while(!Serial) {} 
   Wire.begin(21, 22);
 
   // set up clock
-  rtc.begin();
+  if (!rtc.begin()) Serial.println("RTC not found!");
   // if it lost power, set it to the time this sketch was compiled
   if (rtc.lostPower()) rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
-  // update esp32 rtc
+  // configure the DS3231 pins/alarms (alarm pin = interrupt output)
   rtc.disable32K();
   rtc.writeSqwPinMode(DS3231_OFF);
   rtc.disableAlarm(2);

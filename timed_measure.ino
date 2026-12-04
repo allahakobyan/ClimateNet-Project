@@ -2,15 +2,10 @@
 #include "measure.h"
 #include "config.h"
 
-#ifndef MEASURE_INTERVAL_MS
-#define MEASURE_INTERVAL_MS 5000UL     // one measurement every 5 s
-#endif
+#define TIMED_MEASURE_INTERVAL_MS 5000UL     // one measurement every 5 s
+#define TIMED_MEASURE_DURATION_MS 180000UL   // ...for 3 minutes
 
-#ifndef MEASURE_DURATION_MS
-#define MEASURE_DURATION_MS 180000UL   // ...for 3 minutes
-#endif
-
-// the sensor values are in measure.ino
+// the sensor values live in measure.ino
 extern float temp, hum, pres, lux, uvi, co2, pm1, pm25, pm10;
 
 // running sum + count for one value; NaN readings (failed sensor) are skipped
@@ -32,7 +27,7 @@ void timed_measure() {
 
   uint32_t start = millis();
   uint32_t next = start;
-  while (millis() - start < MEASURE_DURATION_MS) {
+  while (millis() - start < TIMED_MEASURE_DURATION_MS) {
     // a failed read must not re-add the previous round's value
     temp = hum = pres = lux = uvi = co2 = pm1 = pm25 = pm10 = NAN;
 
@@ -48,8 +43,8 @@ void timed_measure() {
     aPm1.add(pm1);    aPm25.add(pm25); aPm10.add(pm10);
     rounds++;
 
-    // wait out the interval after the start of this round (no wait if it ran longer)
-    next += MEASURE_INTERVAL_MS;
+    // wait until 5 s after the start of this round (no wait if it ran longer)
+    next += TIMED_MEASURE_INTERVAL_MS;
     while ((int32_t)(millis() - next) < 0) delay(10);
   }
   measure_co2_shutdown();
