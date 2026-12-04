@@ -80,16 +80,21 @@ void setup() {
   Serial.flush();
 
   // set an alarm to wake the ESP32 up
+  DateTime nowT = rtc.now();
+  uint32_t period = SLEEP_MINUTES * 60UL;
+  uint32_t t = nowT.unixtime();
+  uint32_t next = (t / period + 1) * period;
+  if (next - t < 20) next += period;
   rtc.clearAlarm(1);
-  rtc.setAlarm1(rtc.now() + TimeSpan(0, 0, SLEEP_MINUTES, 0), DS3231_A1_Date);
-
+  rtc.setAlarm1(DateTime(next), DS3231_A1_Date);
+  Serial.print("Next wake-up at ");
+  Serial.println(DateTime(next).timestamp(DateTime::TIMESTAMP_FULL));
   // set pullup
   rtc_gpio_pullup_en(GPIO_NUM_25);
   // tell the ESP32 to wake up on pin 25
   esp_sleep_enable_ext0_wakeup(GPIO_NUM_25, 0);
   // add a backup timer using the internal clock
-  esp_sleep_enable_timer_wakeup((SLEEP_MINUTES + 1) * 60ULL * 1000000ULL);
-  // go to sleep
+  esp_sleep_enable_timer_wakeup((next - t + 60) * 1000000ULL);
   esp_deep_sleep_start();
 }
 
