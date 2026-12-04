@@ -16,28 +16,32 @@ SCD41 scd41;
 static char sps_errorMessage[64];
 static int16_t sps_error;
 
+// set in setup_measurement(); a missing sensor is skipped instead of hanging the device
+static bool bmeOk = false;
+static bool ltrOk = false;
+
 float temp = NAN, hum = NAN, pres = NAN;
 float lux = NAN, uvi = NAN, co2 = NAN;
 float pm1 = NAN, pm25 = NAN, pm10 = NAN;
 
 void setup_measurement() {
-  while(!bme.begin()) {
-    Serial.println("Could not find BME280 sensor!");
-    delay(1000);
+  bmeOk = bme.begin();
+  if (!bmeOk) {
+    Serial.println("Could not find BME280 sensor!\nPressure and humidity measurements will not be available.\n");
+  } else {
+    switch(bme.chipModel()) {
+       case BME280::ChipModel_BME280:
+         Serial.println("Found BME280 sensor! Success.");
+         break;
+       case BME280::ChipModel_BMP280:
+         Serial.println("Found BMP280 sensor! No Humidity available.");
+         break;
+       default:
+         Serial.println("Found UNKNOWN sensor! Error!");
+    }
   }
 
-  switch(bme.chipModel()) {
-     case BME280::ChipModel_BME280:
-       Serial.println("Found BME280 sensor! Success.");
-       break;
-     case BME280::ChipModel_BMP280:
-       Serial.println("Found BMP280 sensor! No Humidity available.");
-       break;
-     default:
-       Serial.println("Found UNKNOWN sensor! Error!");
-  }
-
-  setup_ltr390();
+  ltrOk = setup_ltr390();
 
   sps30.begin(Wire, SPS30_I2C_ADDR_69);
   sps30.stopMeasurement();
@@ -47,10 +51,10 @@ void setup_measurement() {
   scd41.start(SCD41_MODE_SINGLE_SHOT);
 }
 
-void setup_ltr390() {
+bool setup_ltr390() {
   if ( ! ltr.begin() ) {
-    Serial.println("Couldn't find LTR sensor!");
-    while (1) delay(10);
+    Serial.println("Couldn't find LTR sensor!\nUV and light measurements will not be available.\n");
+    return false;
   }
   Serial.println("Found LTR sensor!");
 
@@ -82,8 +86,8 @@ void setup_ltr390() {
     case LTR390_RESOLUTION_20BIT: Serial.println(20); break;
   }
 
-  ltr.setThresholds(100, 1000);
-  ltr.configInterrupt(true, LTR390_MODE_UVS);
+  // (interrupt thresholds removed: we poll, so the interrupt isn't used)
+  return true;
 }
 
 
@@ -123,6 +127,7 @@ static uint32_t uvRaw = 0;     // kept so print_readings() can show it
 
 // Pressure, temperature, humidity (BME)
 void measure_bme() {
+  if (!bmeOk) return;
   BME280::TempUnit tempUnit(BME280::TempUnit_Celsius);
   BME280::PresUnit presUnit(BME280::PresUnit_hPa);
   bme.read(pres, temp, hum, tempUnit, presUnit);
@@ -130,6 +135,7 @@ void measure_bme() {
 
 // Ambient light (lux) and UV index (LTR390)
 void measure_light() {
+  if (!ltrOk) return;
   // --- Ambient light (lux) ---
   ltr.setMode(LTR390_MODE_ALS);
   waitForLtr();
@@ -238,7 +244,6 @@ void measure() {
   measure_bme();
   measure_light();
   measure_co2_finish();
-  measure_co2_shutdown();
   wait_for_sps();
   if (!measure_pm()) return;
   print_readings();
