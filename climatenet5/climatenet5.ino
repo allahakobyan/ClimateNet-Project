@@ -1,6 +1,6 @@
-#include "includes.h"
-#include "measure.h"
-#include "config.h"
+#include "cn5_includes.h"
+#include "cn5_measure.h"
+#include "cn5_config.h"
 
 #define SERIAL_BAUD 115200
 
@@ -47,6 +47,7 @@ void setup() {
   Serial.begin(115200);
   Serial.println("ClimateNet starting up...");
 
+  // (no while(!Serial) here: on USB-native boards it would hang forever without a PC)
   Wire.begin(21, 22);
 
   // set up clock
@@ -62,12 +63,18 @@ void setup() {
   Serial.print("Measurement started on ");
   Serial.println(rtc.now().timestamp(DateTime::TIMESTAMP_FULL));
 
+  const uint32_t SEND_AT_MINUTE = 7;
+  uint32_t slotStart = (rtc.now().unixtime() / (SLEEP_MINUTES * 60UL)) * (SLEEP_MINUTES * 60UL);
+  uint32_t sendAt = slotStart + SEND_AT_MINUTE * 60UL;
+
   WiFi.begin(WIFI_SSID, WIFI_PASS);      // connects while the sensors warm up
 
   setup_measurement();
   Serial.println("Sensors set up, starting measurement.");
   timed_measure();
-  measure_pm_shutdown();                 // stop the SPS30 fan/laser before sleeping
+  measure_pm_shutdown();              // stop the SPS30 fan/laser before sleeping
+
+  while (rtc.now().unixtime() < sendAt) delay(200);
 
   // wait for Wi-Fi (max 15 s), send, then sleep
   uint32_t t0 = millis();
@@ -79,22 +86,26 @@ void setup() {
   Serial.println("Going to sleep...");
   Serial.flush();
 
-  // set an alarm to wake the ESP32 up
+  // set an alarm to wake the ESP32 up.
+  // FIX: the alarm is now set to the next ROUND time (:00, :10, :20 ...) of the clock.
+  // Before it was "now + 10 min", but "now" is AFTER the 3+ minutes of measuring and
+  // after the Wi-Fi connect, so the real interval was 10 min + measuring time (13, 17 ... min).
   DateTime nowT = rtc.now();
   uint32_t period = SLEEP_MINUTES * 60UL;
   uint32_t t = nowT.unixtime();
-  uint32_t next = (t / period + 1) * period;
-  if (next - t < 20) next += period;
+  uint32_t next = (t / period + 1) * period;     // next round time
+  if (next - t < 20) next += period;             // too close to set safely, take the one after
   rtc.clearAlarm(1);
   rtc.setAlarm1(DateTime(next), DS3231_A1_Date);
   Serial.print("Next wake-up at ");
   Serial.println(DateTime(next).timestamp(DateTime::TIMESTAMP_FULL));
+
   // set pullup
   rtc_gpio_pullup_en(GPIO_NUM_25);
   // tell the ESP32 to wake up on pin 25
   esp_sleep_enable_ext0_wakeup(GPIO_NUM_25, 0);
   // add a backup timer using the internal clock
-  esp_sleep_enable_timer_wakeup((next - t + 60) * 1000000ULL);
+  esp_sleep_enable_timer_wakeup((next - t + 60) * 1000000ULL);   // 1 min after the alarm time
   esp_deep_sleep_start();
 }
 

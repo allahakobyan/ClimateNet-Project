@@ -1,6 +1,6 @@
-#include "includes.h"
-#include "measure.h"
-#include "config.h"
+#include "cn5_includes.h"
+#include "cn5_measure.h"
+#include "cn5_config.h"
 
 #define TIMED_MEASURE_INTERVAL_MS 5000UL     // one measurement every 5 s
 #define TIMED_MEASURE_DURATION_MS 180000UL   // ...for 3 minutes

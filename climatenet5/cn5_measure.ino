@@ -1,6 +1,6 @@
-#include "includes.h"
-#include "measure.h"
-#include "config.h"
+#include "cn5_includes.h"
+#include "cn5_measure.h"
+#include "cn5_config.h"
 
 #ifdef NO_ERROR
 #undef NO_ERROR
@@ -27,7 +27,7 @@ float pm1 = NAN, pm25 = NAN, pm10 = NAN;
 void setup_measurement() {
   bmeOk = bme.begin();
   if (!bmeOk) {
-    Serial.println("Could not find BME280 sensor!\nPressure and humidity measurements will not be available.\n");
+    Serial.println("Could not find BME280 sensor! Skipping it.");
   } else {
     switch(bme.chipModel()) {
        case BME280::ChipModel_BME280:
@@ -53,7 +53,7 @@ void setup_measurement() {
 
 bool setup_ltr390() {
   if ( ! ltr.begin() ) {
-    Serial.println("Couldn't find LTR sensor!\nUV and light measurements will not be available.\n");
+    Serial.println("Couldn't find LTR sensor! Skipping it.");
     return false;
   }
   Serial.println("Found LTR sensor!");
@@ -244,6 +244,8 @@ void measure() {
   measure_bme();
   measure_light();
   measure_co2_finish();
+  // (no measure_co2_shutdown() here: in single-shot mode the sensor idles between
+  //  samples, and shutting it down would break the next triggerSample())
   wait_for_sps();
   if (!measure_pm()) return;
   print_readings();
