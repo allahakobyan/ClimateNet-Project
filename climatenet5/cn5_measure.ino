@@ -27,17 +27,17 @@ float pm1 = NAN, pm25 = NAN, pm10 = NAN;
 void setup_measurement() {
   bmeOk = bme.begin();
   if (!bmeOk) {
-    Serial.println("Could not find BME280 sensor! Skipping it.");
+    Serial.println("Could not find a BME280 sensor! Humidity and pressure readings will not be available.");
   } else {
     switch(bme.chipModel()) {
        case BME280::ChipModel_BME280:
-         Serial.println("Found BME280 sensor! Success.");
+         Serial.println("Found a BME280 sensor! Success.");
          break;
        case BME280::ChipModel_BMP280:
-         Serial.println("Found BMP280 sensor! No Humidity available.");
+         Serial.println("Found a BMP280 sensor! Humidity readings will not be available.");
          break;
        default:
-         Serial.println("Found UNKNOWN sensor! Error!");
+         Serial.println("Found unknown sensor at the BME280 addresses!\nPlease configure this sensor to use another address.\nHumidity and pressure readings will not be available.\n");
     }
   }
 
@@ -53,10 +53,10 @@ void setup_measurement() {
 
 bool setup_ltr390() {
   if ( ! ltr.begin() ) {
-    Serial.println("Couldn't find LTR sensor! Skipping it.");
+    Serial.println("Couldn't find an LTR390 sensor! UV and lux readings will not be available.");
     return false;
   }
-  Serial.println("Found LTR sensor!");
+  Serial.println("Found an LTR390 sensor!");
 
   ltr.setMode(LTR390_MODE_UVS);
   if (ltr.getMode() == LTR390_MODE_ALS) {
@@ -86,7 +86,6 @@ bool setup_ltr390() {
     case LTR390_RESOLUTION_20BIT: Serial.println(20); break;
   }
 
-  // (interrupt thresholds removed: we poll, so the interrupt isn't used)
   return true;
 }
 
@@ -193,6 +192,7 @@ bool measure_pm() {
       Serial.print("Failed to read values from SPS30! Error trying to execute readDataReadyFlag(): ");
       errorToString(sps_error, sps_errorMessage, sizeof sps_errorMessage);
       Serial.println(sps_errorMessage);
+      Serial.println("PM1.0, PM2.5 and PM10 readings might be missing.\n");
       return false;
   }
   Serial.print("sps30 dataReadyFlag: ");
@@ -205,6 +205,7 @@ bool measure_pm() {
       Serial.print("Failed to read values from SPS30! Error trying to execute readMeasurementValuesUint16(): ");
       errorToString(sps_error, sps_errorMessage, sizeof sps_errorMessage);
       Serial.println(sps_errorMessage);
+      Serial.println("PM1.0, PM2.5 and PM10 readings might be missing.\n");
       return false;
   }
   pm1 = mc1p0; pm25 = mc2p5; pm10 = mc10p0;   // keep them for the main file

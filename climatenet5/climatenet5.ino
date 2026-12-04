@@ -47,7 +47,6 @@ void setup() {
   Serial.begin(115200);
   Serial.println("ClimateNet starting up...");
 
-  // (no while(!Serial) here: on USB-native boards it would hang forever without a PC)
   Wire.begin(21, 22);
 
   // set up clock

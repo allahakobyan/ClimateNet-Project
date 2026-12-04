@@ -3,13 +3,12 @@
 // Then upload the main sketch (2_climatenet5).
 //
 // The clock is set to ARMENIA time (UTC+4). Internet time is UTC, so we add 4 hours.
-// If your server wants UTC instead, change UTC_OFFSET_HOURS to 0.
 
 #include <Wire.h>
 #include <WiFi.h>
 #include <time.h>
 #include <RTClib.h>
-#include "cn5_config.h"            // copy cn5_config_example.h -> cn5_config.h and fill in Wi-Fi
+#include "cn5_config.h"
 
 #define UTC_OFFSET_HOURS 4         // Armenia = UTC+4 (no daylight saving)
 
@@ -50,7 +49,7 @@ void setup() {
     while (true) delay(1000);
   }
 
-  // 3. write UTC + 4 hours into the DS3231
+  // 3. write the correct time with the correct timezone into the DS3231
   uint32_t local = (uint32_t)utc + UTC_OFFSET_HOURS * 3600UL;
   rtc.adjust(DateTime(local));
 
@@ -63,7 +62,7 @@ void setup() {
   rtc.clearAlarm(2);
 
   WiFi.disconnect(true);
-  Serial.println("RTC IS SET. Now upload the main sketch (2_climatenet5).");
+  Serial.println("===========\nRTC IS SET. Now upload the main sketch (2_climatenet5).\n===========\n");
 }
 
 void loop() {
