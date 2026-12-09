@@ -12,7 +12,13 @@ First, you will need a ClimateNet device. If you don't have one, the minimum you
 > The BME280 sensor can be replaced with a BMP280 sensor, but this configuration is unsupported. Due to hardware limitations of the BMP280, humidity measurements will not be available in this case.
 
 ## Wiring
-Connect the SCL and SDA pins of all sensors and the DS3231 to pins 21 and 22 of the ESP32 respectively. Then, connect the ground (GND) pins of the ESP32, sensors and RTC together. Finally, connect the ESP32's 3V3 pin to sensors that need it. The SPS30 needs a separate 5V line.
+On a complete ClimateNet device, make sure that the two PCBs are connected with a (short) RJ45 cable.
+> This is the same type of cable used for Ethernet, but **do NOT plug either PCB into network equipment**. The cable is only used as a convenient way to connect pins across the PCBs, and neither PCB uses any networking protocol. Connecting this cable to an Ethernet device, such as a switch or an Ethernet port on a motherboard, could damage it or your ClimateNet device.
+
+If you are instead using the minimal setup described above:
+1. Connect the SCL and SDA pins of all sensors and the DS3231 to pins 21 and 22 of the ESP32 respectively.
+2. Connect the ground (GND) pins of the ESP32, sensors and RTC together.
+3. Connect the ESP32's 3V3 pin to sensors that need it. The SPS30 needs a separate 5V line.
 
 Now, it's time to configure your ClimateNet device.
 
