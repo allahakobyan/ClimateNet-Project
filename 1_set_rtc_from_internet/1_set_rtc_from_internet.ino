@@ -62,7 +62,7 @@ void setup() {
   rtc.clearAlarm(2);
 
   WiFi.disconnect(true);
-  Serial.println("===========\nRTC IS SET. Now upload the main sketch (2_climatenet5).\n===========\n");
+  Serial.println("===========\nRTC IS SET. Now upload the main sketch (climatenet5).\n===========\n");
 }
 
 void loop() {
