@@ -41,7 +41,7 @@ void setup() {
   t0 = millis();
   while (millis() - t0 < 20000) {
     utc = time(nullptr);
-    if (utc > 1700000000) break;     // a real date (after 2023)
+    if (utc > 1700000000) break;     // ensure that this is a real date (after 2023)
     delay(200);
   }
   if (utc < 1700000000) {
@@ -66,7 +66,7 @@ void setup() {
 }
 
 void loop() {
-  // show the clock every second so you can compare it with your phone
+  // show the clock every second
   Serial.print("RTC time (Armenia): ");
   Serial.println(rtc.now().timestamp(DateTime::TIMESTAMP_FULL));
   delay(1000);
