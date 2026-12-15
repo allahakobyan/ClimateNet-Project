@@ -36,7 +36,6 @@ Then, copy `cn5_config.h` into `1_set_rtc_from_internet`.
 
 ## Installation
 First, install the following libraries into the Arduino IDE:
-- Adafruit BME280 Library,
 - Adafruit LTR390 Library,
 - bb_scd41,
 - BME280 (by Tyler Glenn),

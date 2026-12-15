@@ -30,7 +30,6 @@ climatenet5                   - main ClimateNet sketch
 
 ### Building
 To work on ClimateNet firmware, clone this repository, open the main file of the sketch (program) you want to work on in the Arduino IDE, then install the following libraries:
-- Adafruit BME280 Library,
 - Adafruit LTR390 Library,
 - bb_scd41,
 - BME280 (by Tyler Glenn),
