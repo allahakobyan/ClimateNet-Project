@@ -6,7 +6,7 @@ The ClimateNet device is a device that captures climate and weather data, includ
 This repository contains the source code of the ClimateNet firmware.
 
 ## Setup
-If you want to set up a ClimateNet device, see the [setup guide](SETUP.md).
+If you want to set up a ClimateNet device, see the **[setup guide](SETUP.md)**. It covers everything necessary to get the ClimateNet firmware working on an ESP32: sensors, wiring, configuration and code upload.
 
 ## Developing
 This project uses the Arduino IDE set up for ESP32 development.
