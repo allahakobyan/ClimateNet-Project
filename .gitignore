@@ -1,3 +1,4 @@
 cn5_config.h
 
 .env
+.venv/
